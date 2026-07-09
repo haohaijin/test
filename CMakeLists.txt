@@ -1,0 +1,67 @@
+cmake_minimum_required(VERSION 3.10)
+project(uavDemo)
+
+message(STATUS "CMAKE_VERSION: " ${CMAKE_VERSION})
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+endif()
+
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
+# Set output directories (platform-aware)
+if(WIN32)
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/Release)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/Release)
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/Release/lib)
+else()
+    set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/bin)
+    set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
+    set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
+endif()
+
+# ── Qt5 Configuration (cross-platform) ──
+if(WIN32)
+    # Windows: use QT_ROOT_DIR from env/CMake variable or default path
+    if(DEFINED ENV{QT_ROOT_DIR})
+        set(QT_ROOT_DIR $ENV{QT_ROOT_DIR})
+    elseif(DEFINED QT_ROOT_DIR)
+        set(QT_ROOT_DIR ${QT_ROOT_DIR})
+    else()
+        set(QT_ROOT_DIR "D:/QT/5.12.12/mingw73_64")
+    endif()
+    set(QTROOT ${QT_ROOT_DIR} CACHE PATH "Qt installation root directory")
+    set(Qt5_DIR "${QTROOT}/lib/cmake/Qt5" CACHE PATH "Qt5 cmake directory")
+    list(APPEND CMAKE_PREFIX_PATH ${QTROOT})
+    list(REMOVE_DUPLICATES CMAKE_PREFIX_PATH)
+    message(STATUS "Using Qt5 from: ${QTROOT}")
+else()
+    # Linux: use system Qt5, allow custom path via QT_ROOT_DIR env/CMake variable
+    if(DEFINED ENV{QT_ROOT_DIR})
+        set(QT_ROOT_DIR $ENV{QT_ROOT_DIR})
+        set(Qt5_DIR "${QT_ROOT_DIR}/lib/cmake/Qt5" CACHE PATH "Qt5 cmake directory")
+        list(APPEND CMAKE_PREFIX_PATH ${QT_ROOT_DIR})
+        message(STATUS "Using Qt5 from: ${QT_ROOT_DIR}")
+    elseif(DEFINED QT_ROOT_DIR)
+        set(Qt5_DIR "${QT_ROOT_DIR}/lib/cmake/Qt5" CACHE PATH "Qt5 cmake directory")
+        list(APPEND CMAKE_PREFIX_PATH ${QT_ROOT_DIR})
+        message(STATUS "Using Qt5 from: ${QT_ROOT_DIR}")
+    else()
+        message(STATUS "Using system Qt5")
+    endif()
+endif()
+
+find_package(Qt5 COMPONENTS Core Gui Widgets REQUIRED)
+
+add_subdirectory(algorithm)
+add_subdirectory(dynamicui)
+add_subdirectory(src)

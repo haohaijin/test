@@ -1,0 +1,27 @@
+# Build outputs
+build/
+build_linux/
+output_linux/
+Release/
+Debug/
+
+# Qt generated
+moc_*.cpp
+ui_*.h
+qrc_*.cpp
+*_autogen/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Dependencies
+*.dll
+*.exe
+!build/output/
