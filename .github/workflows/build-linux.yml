@@ -31,11 +31,20 @@ jobs:
         run: |
           cd build
           make install
+          # Debug: list what was built
+          ls -la bin/ lib/ 2>/dev/null || true
+          # Copy executable
           cp bin/uavDemo ${{ github.workspace }}/output/bin/ 2>/dev/null || true
+          # Copy shared libraries (no "lib" prefix due to CMake PREFIX "")
+          cp lib/uavAlgorithm.so ${{ github.workspace }}/output/lib/ 2>/dev/null || true
+          cp lib/dynamicui.so ${{ github.workspace }}/output/lib/ 2>/dev/null || true
           cp lib/libuavAlgorithm.so ${{ github.workspace }}/output/lib/ 2>/dev/null || true
           cp lib/libdynamicui.so ${{ github.workspace }}/output/lib/ 2>/dev/null || true
           # Show dependencies
+          echo "=== Library dependencies ==="
           ldd ${{ github.workspace }}/output/bin/uavDemo || true
+          echo "=== Output contents ==="
+          find ${{ github.workspace }}/output -type f | sort
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
