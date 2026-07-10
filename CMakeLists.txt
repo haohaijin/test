@@ -60,7 +60,7 @@ else()
     endif()
 endif()
 
-find_package(Qt5 COMPONENTS Core Gui Widgets REQUIRED)
+find_package(Qt5 COMPONENTS Core Gui Widgets Xml REQUIRED)
 
 add_subdirectory(algorithm)
 add_subdirectory(dynamicui)

@@ -10,6 +10,9 @@
 #include <QFileInfo>
 #include <QElapsedTimer>
 #include <QTextCodec>
+#include <QDomDocument>
+#include <QDomElement>
+#include <QDomNodeList>
 
 uavAlgorithm::uavAlgorithm()
     : mStatus(StatusNoWork)
@@ -164,6 +167,129 @@ QString uavAlgorithm::getLastHtmlPath() const
 const char* uavAlgorithm::getName() const
 {
     return mZipPath.toUtf8().constData();
+}
+
+// ────────────────────────────────────────────
+// 新增：实时数据接口实现
+// ────────────────────────────────────────────
+
+bool uavAlgorithm::receiveInitPacket(const QString& aSceneFilePath)
+{
+    mLastError.clear();
+
+    if (aSceneFilePath.trimmed().isEmpty()) {
+        mLastError = "Scene file path cannot be empty";
+        qWarning() << mLastError;
+        return false;
+    }
+
+    QFileInfo fileInfo(aSceneFilePath);
+    if (!fileInfo.exists()) {
+        mLastError = "Scene file does not exist: " + aSceneFilePath;
+        qWarning() << mLastError;
+        return false;
+    }
+
+    if (!fileInfo.isFile()) {
+        mLastError = "Scene file path is not a file: " + aSceneFilePath;
+        qWarning() << mLastError;
+        return false;
+    }
+
+    mInitSceneFilePath = aSceneFilePath;
+    mSourceXmlPath = aSceneFilePath;  // 同步更新源路径
+    mStatus = StatusNoWork;
+    qDebug() << "Init packet received, scene file:" << mInitSceneFilePath;
+    return true;
+}
+
+bool uavAlgorithm::receiveRealTimeData(const QString& aXmlData)
+{
+    mLastError.clear();
+
+    if (aXmlData.trimmed().isEmpty()) {
+        mLastError = "XML data cannot be empty";
+        qWarning() << mLastError;
+        return false;
+    }
+
+    QDomDocument doc;
+    QString errorMsg;
+    int errorLine = 0, errorColumn = 0;
+
+    if (!doc.setContent(aXmlData, &errorMsg, &errorLine, &errorColumn)) {
+        mLastError = QString("XML parse error at line %1, column %2: %3")
+                         .arg(errorLine)
+                         .arg(errorColumn)
+                         .arg(errorMsg);
+        qWarning() << mLastError;
+        return false;
+    }
+
+    QDomElement root = doc.documentElement();
+    if (root.tagName() != "RealTimeData") {
+        mLastError = "Invalid XML root element, expected <RealTimeData>";
+        qWarning() << mLastError;
+        return false;
+    }
+
+    int uavParsed = 0;
+    int targetParsed = 0;
+
+    // 解析无人机状态列表
+    QDomNodeList uavNodes = root.elementsByTagName("UAV");
+    for (int i = 0; i < uavNodes.count(); ++i) {
+        QDomElement uavElem = uavNodes.at(i).toElement();
+        if (uavElem.isNull()) continue;
+
+        UAVStatus uav;
+        uav.droneId   = uavElem.attribute("droneId").toInt();
+        uav.latitude  = uavElem.attribute("latitude").toDouble();
+        uav.longitude = uavElem.attribute("longitude").toDouble();
+        uav.altitude  = uavElem.attribute("altitude").toDouble();
+        uav.roll      = uavElem.attribute("roll").toDouble();
+        uav.pitch     = uavElem.attribute("pitch").toDouble();
+        uav.yaw       = uavElem.attribute("yaw").toDouble();
+        uav.speed     = uavElem.attribute("speed").toDouble();
+        uav.battery   = uavElem.attribute("battery").toDouble();
+        uav.timestamp = uavElem.attribute("timestamp").toDouble();
+
+        mUavStatusList.push_back(uav);
+        ++uavParsed;
+    }
+
+    // 解析目标状态列表
+    QDomNodeList targetNodes = root.elementsByTagName("Target");
+    for (int i = 0; i < targetNodes.count(); ++i) {
+        QDomElement tgtElem = targetNodes.at(i).toElement();
+        if (tgtElem.isNull()) continue;
+
+        TargetStatus tgt;
+        tgt.targetId   = tgtElem.attribute("targetId").toInt();
+        tgt.latitude   = tgtElem.attribute("latitude").toDouble();
+        tgt.longitude  = tgtElem.attribute("longitude").toDouble();
+        tgt.altitude   = tgtElem.attribute("altitude").toDouble();
+        tgt.targetType = tgtElem.attribute("targetType").toInt();
+        tgt.status     = tgtElem.attribute("status").toInt();
+        tgt.confidence = tgtElem.attribute("confidence").toDouble();
+        tgt.timestamp  = tgtElem.attribute("timestamp").toDouble();
+
+        mTargetStatusList.push_back(tgt);
+        ++targetParsed;
+    }
+
+    qDebug() << "Real-time XML parsed: UAVs=" << uavParsed
+             << "Targets=" << targetParsed
+             << "Total cached UAVs=" << mUavStatusList.size()
+             << "Targets=" << mTargetStatusList.size();
+    return true;
+}
+
+void uavAlgorithm::clearRealTimeData()
+{
+    mUavStatusList.clear();
+    mTargetStatusList.clear();
+    qDebug() << "Real-time data cache cleared";
 }
 
 void uavAlgorithm::generateHtml(const QString& aSceneName)
@@ -429,5 +555,20 @@ extern "C" {
     ALGORITHM_API const char* getName()
     {
         return getInstance()->getName();
+    }
+
+    ALGORITHM_API bool receiveInitPacket(const QString& aSceneFilePath)
+    {
+        return getInstance()->receiveInitPacket(aSceneFilePath);
+    }
+
+    ALGORITHM_API bool receiveRealTimeData(const QString& aXmlData)
+    {
+        return getInstance()->receiveRealTimeData(aXmlData);
+    }
+
+    ALGORITHM_API void clearRealTimeData()
+    {
+        getInstance()->clearRealTimeData();
     }
 }

@@ -42,6 +42,7 @@ endif()
 # Link Qt5 libraries
 target_link_libraries(uavAlgorithm PRIVATE
     Qt5::Core
+    Qt5::Xml
 )
 
 # Set library output directory
